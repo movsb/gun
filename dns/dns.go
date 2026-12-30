@@ -444,11 +444,20 @@ func (s *Server) handleFallback(w dns.ResponseWriter, r *dns.Msg) {
 // 对写入有特殊需求的可以在写入之前处理一下。
 func (s *Server) writeMessage(w dns.ResponseWriter, m *dns.Msg) {
 	if s.dropIPv6Records {
-		m.Answer = slices.DeleteFunc(m.Answer, func(rr dns.RR) bool {
+		filterIPv6Records(m)
+	}
+	w.WriteMsg(m)
+}
+
+func filterIPv6Records(m *dns.Msg) {
+	filter := func(records []dns.RR) []dns.RR {
+		return slices.DeleteFunc(records, func(rr dns.RR) bool {
 			return rr.Header().Rrtype == dns.TypeAAAA
 		})
 	}
-	w.WriteMsg(m)
+	m.Answer = filter(m.Answer)
+	m.Ns = filter(m.Ns)
+	m.Extra = filter(m.Extra)
 }
 
 // 有时会遇到服务器超时响应（非我方错误）的情况下是应该重试的。
